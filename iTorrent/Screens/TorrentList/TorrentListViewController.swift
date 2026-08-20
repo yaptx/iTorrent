@@ -82,6 +82,12 @@ class TorrentListViewController<VM: TorrentListViewModel>: BaseViewController<VM
 
         addButton.menu = UIMenu(title: %"list.add.title", children: [
             UIAction(title: %"list.add.files", image: .init(systemName: "doc.fill.badge.plus")) { [unowned self] _ in
+                if #available(iOS 26.0, visionOS 26.0, *) {
+                    documentPicker.preferredTransition = .zoom(sourceBarButtonItemProvider: { [unowned self] _ in
+                        addButton
+                    })
+                    documentPicker.modalPresentationStyle = .formSheet
+                }
                 present(documentPicker, animated: true)
             },
             UIAction(title: %"list.add.magnet", image: .init(resource: .icMagnet)) { [unowned self] _ in
@@ -212,6 +218,16 @@ class TorrentListViewController<VM: TorrentListViewModel>: BaseViewController<VM
         super.viewDidLayoutSubviews()
         additionalSafeAreaInsets.bottom = adView.frame.height
         tagsView.scrollToSelectedItem()
+
+        if #available(iOS 26, *),
+           let splitViewController
+        {
+            if !splitViewController.isCollapsed {
+                view.backgroundColor = .clear
+            } else {
+                view.backgroundColor = .systemBackground
+            }
+        }
     }
 }
 
@@ -372,20 +388,20 @@ private extension TorrentListViewController {
                   let magnet = MagnetURI(with: url)
             else {
                 let alert = UIAlertController(title: %"common.error", message: %"list.add.magnet.error", preferredStyle: .alert)
-                alert.addAction(.init(title: %"common.close", style: .cancel))
+                alert.addAction(.init(title: %"common.close", style: .cancel), isPrimary: true)
                 present(alert, animated: true)
                 return
             }
 
             guard !TorrentService.shared.checkTorrentExists(with: magnet.infoHashes) else {
                 let alert = UIAlertController(title: %"addTorrent.exists", message: %"addTorrent.\(magnet.infoHashes.best.hex)_exists", preferredStyle: .alert)
-                alert.addAction(.init(title: %"common.close", style: .cancel))
+                alert.addAction(.init(title: %"common.close", style: .cancel), isPrimary: true)
                 present(alert, animated: true)
                 return
             }
 
             TorrentService.shared.addTorrent(by: magnet)
-        })
+        }, isPrimary: true)
         return alert
     }
 
@@ -401,7 +417,7 @@ private extension TorrentListViewController {
             Task {
                 guard let text = alert.textFields?.first?.text,
                       let url = URL(string: text),
-                      let torrentFile = await TorrentFile(remote: url)
+                      ["http", "https"].contains(url.scheme?.lowercased())
                 else {
                     let alert = UIAlertController(title: %"common.error", message: %"list.add.url.error", preferredStyle: .alert)
                     alert.addAction(.init(title: %"common.close", style: .cancel))
@@ -409,9 +425,14 @@ private extension TorrentListViewController {
                     return
                 }
 
-                TorrentAddViewModel.present(with: torrentFile, from: self)
+                do {
+                    let torrentFile = try await TorrentFile.download(from: url)
+                    TorrentAddViewModel.present(with: torrentFile, from: self)
+                } catch {
+                    presentRemoteTorrentDownloadError(error, url: url)
+                }
             }
-        })
+        }, isPrimary: true)
         return alert
     }
 

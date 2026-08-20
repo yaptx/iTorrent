@@ -49,7 +49,7 @@ class TorrentListItemViewModel: BaseViewModelWith<TorrentHandle>, MvvmSelectable
             .init(title: %"torrent.remove.action.keepData", style: .default, action: { [unowned self] in
                 TorrentService.shared.removeTorrent(by: torrentHandle.snapshot.infoHashes, deleteFiles: false)
             }),
-            .init(title: %"common.cancel", style: .cancel)
+            .init(title: %"common.cancel", style: .cancel, isPrimary: true)
         ])
     }
 }
@@ -61,21 +61,5 @@ private extension TorrentListItemViewModel {
         progressText = %"\(torrentHandle.snapshot.totalWantedDone.bitrateToHumanReadable) of \(torrentHandle.snapshot.totalWanted.bitrateToHumanReadable) (\(percent))"
         statusText = "\(torrentHandle.snapshot.stateText)"
         progress = torrentHandle.snapshot.progress
-    }
-}
-
-private extension TorrentHandle.Snapshot {
-    var stateText: String {
-        let state = friendlyState
-        var text = "\(state.name)"
-
-        if state == .downloading {
-            text += " - ↓ \(downloadRate.bitrateToHumanReadable)/s"
-            text += " - \(timeRemains)"
-        } else if state == .seeding {
-            text += " - ↑ \(uploadRate.bitrateToHumanReadable)/s"
-        }
-
-        return text
     }
 }

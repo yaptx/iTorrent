@@ -11,10 +11,11 @@ import WebKit
 import LibTorrent
 
 class RssDetailsViewController<VM: RssDetailsViewModel>: BaseViewController<VM> {
-    private var webView: WKWebView!
+    private var webView: WKWebView = .init()
     private var webViewViewController: UIViewController!
-    @IBOutlet private var downloadButtonContainer: UIView!
+    @IBOutlet private var downloadButtonContainer: UIVisualEffectView!
     @IBOutlet private var downloadButtonNonSafeAreaHolder: UIView!
+    @IBOutlet private var downloadButtonSeparator: UIView!
     @IBOutlet private var downloadButton: UIButton!
     @IBOutlet private var separatorHeight: NSLayoutConstraint!
 
@@ -56,7 +57,7 @@ private extension RssDetailsViewController {
                 view.layoutSubviews()
             }
             downloadButton.tapPublisher.sink { [unowned self] _ in
-                viewModel.download?()
+                viewModel.download?(.view(downloadButton))
             }
         }
     }
@@ -65,7 +66,16 @@ private extension RssDetailsViewController {
         separatorHeight.constant = 1 / traitCollection.displayScale
 
         if #available(iOS 26, visionOS 26, *) {
+            downloadButtonContainer.effect = nil
+            downloadButtonSeparator.isHidden = true
+#if !os(visionOS)
             downloadButton.configuration = .prominentGlass()
+#endif
+
+            let interaction = UIScrollEdgeElementContainerInteraction()
+            interaction.scrollView = webView.scrollView
+            interaction.edge = .bottom
+            downloadButtonContainer.addInteraction(interaction)
         }
 
         downloadButton.configuration?.titleTextAttributesTransformer = .init { attributes in
@@ -86,7 +96,6 @@ private extension RssDetailsViewController {
             navigationItem.setRightBarButton(button, animated: false)
         }
 
-        webView = WKWebView()
         webView.translatesAutoresizingMaskIntoConstraints = false
         webView.scrollView.backgroundColor = .systemBackground
         webView.isOpaque = false
@@ -111,7 +120,7 @@ private extension RssDetailsViewController {
         webViewViewController.additionalSafeAreaInsets.left = 8
         webViewViewController.additionalSafeAreaInsets.right = 8
 
-        webView.backgroundColor = .secondarySystemBackground
+        webView.backgroundColor = .systemBackground
 #if !os(visionOS)
         webView.scrollView.keyboardDismissMode = .onDrag
 #endif
@@ -136,9 +145,26 @@ private extension RssDetailsViewController {
             else { return .allow }
 
             Task { @MainActor in
-                if let torrentFile = await TorrentFile(remote: url) {
+                if let torrentFile = try? await TorrentFile.download(from: url) {
                     TorrentAddViewModel.present(with: torrentFile, from: parent)
+                } else if let magnet = MagnetURI(with: url) {
+                    let alert = UIAlertController(title: %"list.add.magnet.title", message: nil, preferredStyle: .alert)
+                    alert.addAction(.init(title: %"common.cancel", style: .cancel))
+                    alert.addAction(.init(title: %"common.ok", style: .default, handler: { [self] _ in
+                        if !TorrentService.shared.addTorrent(by: magnet) {
+                            let alert = UIAlertController(title: %"addTorrent.exists", message: nil, preferredStyle: .alert)
+                            alert.addAction(.init(title: %"common.ok", style: .cancel), isPrimary: true)
+                            parent.present(alert, animated: true)
+                        }
+                    }), isPrimary: true)
+                    parent.present(alert, animated: true)
                 } else {
+                    guard url.scheme == "http" || url.scheme == "https"
+                    else {
+                        print("Unsupported URL scheme")
+                        return
+                    }
+
                     let safari = BaseSafariViewController(url: url)
                     parent.present(safari, animated: true)
                 }

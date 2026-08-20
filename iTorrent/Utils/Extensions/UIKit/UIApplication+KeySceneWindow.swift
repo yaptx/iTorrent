@@ -8,13 +8,10 @@
 import UIKit
 
 extension UIApplication {
-    var keySceneWindow: UIWindow {
-        guard let keyWindow = UIApplication.shared.connectedScenes
+    var keySceneWindow: UIWindow? {
+        connectedScenes
             .compactMap({ $0 as? UIWindowScene })
-            .first?.windows
+            .flatMap(\.windows)
             .first(where: { $0.isKeyWindow })
-        else { fatalError("It should not be possible to not have keyWindow") }
-
-        return keyWindow
     }
 }

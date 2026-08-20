@@ -12,12 +12,7 @@ class RssChannelViewController<VM: RssChannelViewModel>: BaseCollectionViewContr
     private let actionsButton: UIBarButtonItem
 
     required init(viewModel: VM) {
-        if #available(iOS 26, *) {
-            actionsButton = UIBarButtonItem(title: "Actions", image: .init(systemName: "ellipsis"))
-        } else {
-            actionsButton = UIBarButtonItem(title: "Actions", image: .init(systemName: "ellipsis.circle"))
-        }
-        
+        actionsButton = UIBarButtonItem(title: "Actions", image: .systemEllipsis)
         super.init(viewModel: viewModel)
     }
 
@@ -52,6 +47,7 @@ private extension RssChannelViewController {
         ].compactMap { $0 })
 
         navigationItem.searchController = searchController
+        navigationItem.preferredSearchBarPlacement = .stacked
         navigationItem.trailingItemGroups = [.fixedGroup(items: [actionsButton])]
 
         collectionView.contextMenuConfigurationForItemsAt = { [unowned self] indexPaths, _ in
